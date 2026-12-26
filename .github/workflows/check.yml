@@ -1,0 +1,46 @@
+name: Check
+# Tests the signing key and the Google Play access. Publishes nothing.
+on:
+  workflow_dispatch:
+  push: { branches: [main], paths: ['.github/workflows/check.yml'] }
+permissions: { contents: read }
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "::error::KEYSTORE_BASE64 is missing"; exit 1; }
+          [ -n "$PW" ] || { echo "::error::KEYSTORE_PASSWORD is missing"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/k.jks" || { echo "::error::KEYSTORE_BASE64 is not valid base64"; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/k.jks" -storepass:env PW -alias beatrush > "$RUNNER_TEMP/o" 2>/dev/null || { echo "::error::The key does not open: wrong password or wrong file"; exit 1; }
+          grep -q "0E:A8:21:96:49:5D:6F:43:B7:66:6B:74:31:99:03:51:8C:DC:80:7F:49:80:19:63:35:06:10:E6:52:BC:D9:3C" "$RUNNER_TEMP/o" || { echo "::error::This is a different key"; exit 1; }
+          echo "::notice::Signing key OK"
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -q google-auth requests
+      - name: Google Play access
+        env:
+          PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+        shell: python
+        run: |
+          import json, os, sys
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import AuthorizedSession
+          def stop(m): print('::error::' + m); sys.exit(1)
+          if not os.environ['PLAY'].strip(): stop('PLAY_SERVICE_ACCOUNT is missing')
+          try: creds = service_account.Credentials.from_service_account_info(json.loads(os.environ['PLAY']), scopes=['https://www.googleapis.com/auth/androidpublisher'])
+          except Exception as e: stop('PLAY_SERVICE_ACCOUNT is not a valid key file: ' + type(e).__name__)
+          s, u = AuthorizedSession(creds), 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.hearstudio.beatrush/edits'
+          try: r = s.post(u, json={})
+          except Exception as e: stop('Google refused the key: ' + type(e).__name__)
+          if not r.ok: stop(f"Google Play answered {r.status_code}: {r.json().get('error', {}).get('status')}")
+          e = r.json()['id']
+          for t in s.get(f'{u}/{e}/tracks').json().get('tracks', []):
+              print('::notice::Track ' + t['track'] + ': ' + (', '.join(f"{x.get('versionCodes', [])} {x['status']}" for x in t.get('releases', [])) or 'empty'))
+          s.delete(f'{u}/{e}')   # throw the draft edit away: nothing changes on Play
+          print('::notice::Google Play access OK')
