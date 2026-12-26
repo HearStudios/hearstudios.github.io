@@ -1,0 +1,9 @@
+{
+  "name": "beat-rush",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "android": "node build.mjs", "open": "cap open android" },
+  "dependencies": { "@capacitor-community/admob": "8.5.1", "@capacitor/android": "8.7.2", "@capacitor/core": "8.7.2", "capacitor-plugin-cdv-purchase": "13.20.1" },
+  "devDependencies": { "@capacitor/cli": "8.7.2", "esbuild": "0.28.2" }
+}

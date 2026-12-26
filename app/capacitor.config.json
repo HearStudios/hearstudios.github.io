@@ -1,0 +1,7 @@
+{
+  "appId": "com.hearstudio.beatrush",
+  "appName": "BEAT RUSH",
+  "webDir": "www",
+  "backgroundColor": "#07060f",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false }
+}
