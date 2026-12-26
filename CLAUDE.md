@@ -19,3 +19,10 @@ The owner is Italian and not a programmer: reply in Italian, in simple steps, an
 - Only release when the owner asks. `"test": true` in `app/ids.json` means test ads; switch to `false` only for the public release.
 - Capacitor stays on version 8: the billing plugin does not support 9.
 - Never commit the signing key, its password or the Google service account file: this repository is public.
+
+## Google Play listing and tests
+- Write a command in `app/play-command.txt` and push: `status` (reads only), `listing` (adds missing screenshots), `promote internal alpha`. Production is always released by hand.
+
+## CrazyGames
+- `cd app && node build-crazygames.mjs` writes `app/portal/dist/index.html` for Basic Launch (no ads, as they require). Add `--ads` for Full Launch.
+- Full Launch still needs saves through the SDK `data` module and the SDK locale.

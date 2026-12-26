@@ -1561,9 +1561,10 @@ class MockAdapter{                            // browser stand-in: 3 second coun
 }
 class MonetizationManager{
   constructor(adapter){this.adapter=adapter||new MockAdapter();this.busy=false;this.every=3}
+  mute(on){A.suspend(on)}                     // for adapters with selfMute: silence only while an ad really plays
   init(){try{const p=this.adapter.init&&this.adapter.init(this);if(p&&p.catch)p.catch(()=>{})}catch(e){}}
   async run(job,cb){                          // shared guard: one overlay at a time, music pauses, callbacks always fire
-    if(this.busy)return;this.busy=true;A.suspend(true);if(cb.onStart)cb.onStart();let r,err=null;
+    if(this.busy)return;this.busy=true;if(!this.adapter.selfMute)A.suspend(true);if(cb.onStart)cb.onStart();let r,err=null;
     try{r=await job()}catch(e){err=e||Error('ad')}
     this.busy=false;A.suspend(false);if(err){if(cb.onError)cb.onError(err)}else cb.onResult(r);if(cb.onClose)cb.onClose();
   }
@@ -1721,12 +1722,13 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 /* ---------- main loop ---------- */
-let last=performance.now();
+let last=performance.now(),playing=false;
 function frame(now){
   const raw=now-last,dt=clamp(raw/1000,0,.25);last=now;
   if(raw<200&&!paused&&clock>1.5&&!save.set.gfx){ema+=(raw-ema)*.05;slowN=ema>21?slowN+1:0;if(slowN>70&&quality>0){quality--;slowN=0;ema=16;resize()}}   // auto quality
   if(cdT>0&&(cdT-=dt)<=0){cdT=0;paused=false;if(A.ctx&&A.live)A.anchor(T);A.hold=false}
   if(!paused)update(dt);
+  const pl=(st==='run'||st==='drop')&&!paused;if(pl!==playing){playing=pl;if(Money.adapter.gameplay)Money.adapter.gameplay(pl)}
   render();requestAnimationFrame(frame);
 }
 let ok3=false;try{ok3=initGL()}catch(e){console.error(e)}
