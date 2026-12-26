@@ -38,7 +38,11 @@ jobs:
           s, u = AuthorizedSession(creds), 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.hearstudio.beatrush/edits'
           try: r = s.post(u, json={})
           except Exception as e: stop('Google refused the key: ' + type(e).__name__)
-          if not r.ok: stop(f"Google Play answered {r.status_code}: {r.json().get('error', {}).get('status')}")
+          if not r.ok:
+              err = r.json().get('error', {})
+              why = [d['reason'] for d in err.get('details', []) + err.get('errors', []) if 'reason' in d]
+              off = 'SERVICE_DISABLED' in why or 'accessNotConfigured' in why
+              stop(f"Google Play answered {r.status_code} {err.get('status')} {why}: " + ('the Android Developer API is off in Google Cloud' if off else 'the service account has no permission on this app yet'))
           e = r.json()['id']
           for t in s.get(f'{u}/{e}/tracks').json().get('tracks', []):
               print('::notice::Track ' + t['track'] + ': ' + (', '.join(f"{x.get('versionCodes', [])} {x['status']}" for x in t.get('releases', [])) or 'empty'))
