@@ -1,0 +1,16 @@
+name: Play
+# Reads or changes the store listing and the test tracks. The command is in app/play-command.txt.
+on:
+  push: { branches: [main], paths: ['app/play-command.txt'] }
+permissions: { contents: read }
+concurrency: { group: play }
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q google-auth requests
+      - env: { PLAY: '${{ secrets.PLAY_SERVICE_ACCOUNT }}' }
+        run: |
+          read -r -a args < <(grep -v '^#' app/play-command.txt)
+          python app/play.py "${args[@]}"
