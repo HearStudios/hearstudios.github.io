@@ -778,7 +778,8 @@ function layout(r,lv,b0,seg,scale,opt,out){
   const plus=b=>({k:'db',v:Math.round((b+r()*6)*k),h:0}),minus=b=>({k:'db',v:-Math.round((b+r()*6)*k),h:0});
   const L=()=>({k:'layer',s:null}),F=()=>({k:'fire'}),LP=()=>({k:'low'}),SI=()=>({k:'sil'}),bad=b=>[()=>minus(b),LP,SI][r()*3|0]();
   const near_=GENRES.map((_,i)=>i).filter(i=>i!==RC.gi&&(isSoon(i)||RC.mode==='daily')),C=[[L(),minus(6)],[plus(9),L()],[L(),LP()],[F(),L()],[{k:'genre',g:near_[r()*near_.length|0]},plus(13)],[plus(16),minus(16)],[L(),F()],[plus(20),bad(18)]];
-  R_.g.forEach((b,i)=>{const s=r()<.5?C[i]:[C[i][1],C[i][0]];if(cut(b))out.push({t:'gate',z:at(b)*UPB,s,i:gix++})});
+  const rp=rng(RC.seed*31+opt.seg),RG=[0,2,5,7],sd=[0,0,1,1];for(let i=3;i>0;i--){const j=rp()*(i+1)|0;[sd[i],sd[j]]=[sd[j],sd[i]]}   // from level 2: two red doors per side
+  R_.g.forEach((b,i)=>{const u=r()<.5,s=(lv>1&&RG.includes(i)?sd[RG.indexOf(i)]:u)?C[i]:[C[i][1],C[i][0]];if(cut(b))out.push({t:'gate',z:at(b)*UPB,s,i:gix++})});
   for(const[b,n]of R_.w)if(cut(b)){const base=(n+up)*k,soft=1-Math.min(.25,RC.fails*.04);out.push({t:'wall',z:at(b)*UPB,base,need:Math.round(base*soft),hit:0})}
   R_.h.forEach((b,i)=>{
     const p=b/70,z=at(b)*UPB,n=i<2&&!seg?1:r()<.3+p*.35?3:2,sk=r()*3|0;
@@ -806,7 +807,7 @@ function assignLayers(){                      // doors already on screen keep th
 }
 function startRun(mode='career',ov={}){
   const lv=save.lv,nu=nextUp(),gi=nu.gi;dragged=lv>1;
-  if(mode==='career')RC={mode,lv,gi,v:nu.v,db0:startDb()+(boost?10:0),inc:income(),fails:save.fails,seed:lv===1?10146:lv*9973+17,load:[...save.load],...ov};
+  if(mode==='career')RC={mode,lv,gi,v:nu.v,db0:startDb()+(boost?10:0),inc:income(),fails:save.fails,seed:lv===1?978:lv*9973+17,load:[...save.load],...ov};
   else if(mode==='encore')RC={...RC,mode,first:RC.first||RC.take};
   else if(mode==='daily'){const d=+dayKey(0).replace(/-/g,'');RC={mode,lv:8,gi:d*7%GENRES.length,v:d%3,db0:24,inc:1,fails:0,seed:d,load:[...save.load],day:dayKey(0),...ov}}
   else RC={mode,lv:4,gi,v:(Math.random()*3)|0,db0:startDb(),inc:income(),fails:0,seed:(Math.random()*1e9)|0,load:[...save.load],...ov};
@@ -855,10 +856,12 @@ function fail(s,next=null){
 const segSet=()=>Math.max(0,Math.floor(T/70)),mkMix=()=>({t:trk.name,gi:trk.gi,v:trk.v,st:LAYERS.filter(s=>own[s]),db:Math.round(db),m:mult,lv:RC.lv,path:[...path]});
 
 /* ---------- interactions ---------- */
+// red doors cost at least 35% of the volume from level 2 (half in soft genres, not during Overdrive); doors show the real loss
+const redLoss=s=>{const k=rule()==='soft'?.5:1,v=s.k==='db'?-Math.round(s.v*k):0;return RC.lv>1&&odT<=0?Math.max(v,Math.round(db*.35*k)):v};
 const centerGain=()=>Math.round(5*diff(RC.lv));
 function takeGate(o){
   const side=pX<0?0:1,s=o.s[side],X=px(pX,0),Y=BY-60;o.done=true;o.pick=side;picks[o.i]=side;
-  if(s.k==='db'){const good=s.v>0;setDb(db+(good||rule()!=='soft'?s.v:Math.round(s.v/2)));good?praise(GR):punish()}
+  if(s.k==='db'){const good=s.v>0;setDb(good?db+s.v:db-redLoss(s));good?praise(GR):punish()}
   else if(s.k==='fire'){if(fireN<4)fireN*=2;else rateBonus+=.35;pop('x2 FIRE',X,Y-70,GO,30);praise(GO)}
   else if(s.k==='layer'){
     if(own[s.s]){setDb(db+Math.round(12*diff(RC.lv)));pop(LNAME[s.s],CX,Y-140,SCOL[s.s],30);praise(SCOL[s.s]);return}
@@ -869,9 +872,9 @@ function takeGate(o){
   }
   else if(s.k==='genre'){track('remix');remix(s.g);praise(GENRES[s.g].th.a)}
   else if(odT>0){pop('BLOCKED!',CX,Y-70,GO,30);A.fx('good');ring(X,Y,GO,360,8)}
-  else if(s.k==='low'){lpT=rule()==='soft'?1.5:3;A.lowpass(lpT);pop('WEAK WAVES',CX,Y-70,RD,28);punish()}
+  else if(s.k==='low'){setDb(db-redLoss(s));lpT=rule()==='soft'?1.5:3;A.lowpass(lpT);pop('WEAK WAVES',CX,Y-70,RD,28);punish()}
   else{
-    if(silS)A.setStem(silS,true);
+    setDb(db-redLoss(s));if(silS)A.setStem(silS,true);
     const h=LAYERS.filter(l=>own[l]);silT=rule()==='soft'?2:4;silS=h.length?h[simR()*h.length|0]:null;
     if(silS){A.setStem(silS,false);pop('SOUND OFF',CX,Y-70,RD,28)}
     else{noFire=2;A.setStem('click',false);pop('SOUND OFF',CX,Y-70,RD,28)}
@@ -1387,7 +1390,7 @@ function gateGL(o,z){                          // green or gold = good, red = ba
     if(z>-.3){put(G3.dyn.gate,ID,X,h/2,z,.96,h,pick?1.6:1,pick?mix3(c,WH,.35+beat*.3):c,pick?1:.7);if(pick)halo(X,.05,z-.5,.6,c,.35+beat*.2);
       if(third&&g.k==='layer'&&!own[g.s]&&!o.done){const inb=pick&&Math.abs(Math.abs(pX)-.515)<=.2;for(const q of[-.2,.2])put(G3.env.cyl,child(ID,s*.515+q,.03,z-1.1,Math.PI/2),0,0,0,.03,2.2,.05,inb?GR:WH,1);icon3('star',X-.17,1.13,F,.2,inb?GR:GO,f);label('+'+centerGain(),X+.1,1.13,F,.2,inb?GR:WH,.4,f)}}
     if(RC.mode==='encore'&&RC.first&&RC.first.picks[o.i]===i)icon3('check',X,third&&g.k==='layer'?1.36:1.13,F,.18,GO,f);
-    if(g.k==='db'){icon3(good?'up':'down',X,h*.76,F,.27,WH,a);label((g.v>0?'+':'')+g.v,X,h*.44,F,.42*(1+(g.b||0)*.2),WH,.84,a);label('dB',X,h*.17,F,.17,WH,.8,a)}
+    if(g.k==='db'){icon3(good?'up':'down',X,h*.76,F,.27,WH,a);label(g.v>0?'+'+g.v:o.done?g.v:-redLoss(g),X,h*.44,F,.42*(1+(g.b||0)*.2),WH,.84,a);label('dB',X,h*.17,F,.17,WH,.8,a)}
     else{const nt=gg&&mkTrack(g.g,RC.lv).bpm,k=gg?'disc':g.k==='fire'?'fire':g.k==='layer'?g.s:g.k==='low'?'cloud':'mute';
       icon3(k,X,h*.63,F,.47+(pick?beat*.04:0),g.k==='layer'?mix3(SCOL[g.s],WH,.35):WH,a);label(gg?gg.name:tr(g.k==='fire'?'x2 FIRE':g.k==='layer'?LNAME[g.s]:g.k==='low'?'WEAK':'MUTE'),X,h*.23,F,.22,WH,.82,a);if(gg&&Math.abs(nt-trk.bpm)>3)icon3(nt>trk.bpm?'aup':'adn',X+.34,h*.86,F,.15,WH,a)}
     halo(X,h*.5,z+.05,.85,c,.16*f);
